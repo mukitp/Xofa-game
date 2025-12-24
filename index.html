@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>White Dodge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{
+    margin:0;
+    background: repeating-linear-gradient(
+        45deg,
+        #ffffff,
+        #ffffff 12px,
+        #f3f3f3 12px,
+        #f3f3f3 24px
+    );
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    touch-action:none;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, Segoe UI;
+}
+canvas{
+    border:2px solid black;
+    background:white;
+}
+</style>
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = Math.min(400, innerWidth - 20);
+canvas.height = Math.min(600, innerHeight - 20);
+
+let player, obstacles, score, gameOver;
+let highScore = localStorage.getItem("whiteDodgeHigh") || 0;
+let newRecord = false;
+
+let difficulty = 1;
+let frameCount = 0;
+
+let moveLeft=false, moveRight=false;
+
+function init(){
+    player = {
+        x: canvas.width/2 - 20,
+        y: canvas.height - 50,
+        w: 40,
+        h: 40,
+        speed: 0,
+        maxSpeed: 7
+    };
+    obstacles = [];
+    score = 0;
+    gameOver = false;
+    newRecord = false;
+    difficulty = 1;
+    frameCount = 0;
+}
+init();
+
+/* Keyboard */
+addEventListener("keydown",e=>{
+    if(e.key==="ArrowLeft") moveLeft=true;
+    if(e.key==="ArrowRight") moveRight=true;
+});
+addEventListener("keyup",e=>{
+    if(e.key==="ArrowLeft") moveLeft=false;
+    if(e.key==="ArrowRight") moveRight=false;
+});
+
+/* Touch */
+canvas.addEventListener("touchstart",e=>{
+    let x = e.touches[0].clientX;
+    let mid = canvas.getBoundingClientRect().left + canvas.width/2;
+    if(x < mid) moveLeft=true;
+    else moveRight=true;
+});
+canvas.addEventListener("touchend",()=>{
+    moveLeft=false;
+    moveRight=false;
+});
+
+/* Restart */
+canvas.addEventListener("click",()=>{
+    if(gameOver){
+        init();
+    }
+});
+
+/* Create obstacles */
+function createObstacle(){
+    let s = Math.random()*25 + 25;
+    obstacles.push({
+        x: Math.random()*(canvas.width - s),
+        y: -s,
+        w: s,
+        h: s,
+        speed: 2 + difficulty
+    });
+}
+
+/* Game loop */
+function update(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if(!gameOver){
+        frameCount++;
+
+        // difficulty increases slowly
+        if(frameCount % 300 === 0){
+            difficulty += 0.15;
+        }
+
+        // smooth movement
+        if(moveLeft) player.speed = -player.maxSpeed;
+        else if(moveRight) player.speed = player.maxSpeed;
+        else player.speed *= 0.85;
+
+        player.x += player.speed;
+        player.x = Math.max(0, Math.min(player.x, canvas.width-player.w));
+
+        ctx.fillStyle="black";
+        ctx.fillRect(player.x,player.y,player.w,player.h);
+
+        obstacles.forEach(o=>{
+            o.y += o.speed;
+            ctx.fillRect(o.x,o.y,o.w,o.h);
+
+            if(
+                player.x < o.x+o.w &&
+                player.x+player.w > o.x &&
+                player.y < o.y+o.h &&
+                player.y+player.h > o.y
+            ){
+                gameOver=true;
+                if(score > highScore){
+                    highScore = score;
+                    localStorage.setItem("whiteDodgeHigh", highScore);
+                    newRecord = true;
+                }
+            }
+        });
+
+        obstacles = obstacles.filter(o=>o.y < canvas.height);
+        score++;
+    }
+
+    /* HUD */
+    ctx.fillStyle="black";
+    ctx.font="15px system-ui";
+    ctx.fillText("Score: "+score,10,25);
+    ctx.fillText("High: "+highScore, canvas.width-100,25);
+
+    /* GAME OVER UI */
+    if(gameOver){
+        // soft overlay
+        ctx.fillStyle="rgba(255,255,255,0.88)";
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+
+        ctx.fillStyle="black";
+        ctx.textAlign="center";
+
+        // Title
+        ctx.font="700 38px system-ui";
+        ctx.fillText("GAME OVER", canvas.width/2, canvas.height/2 - 80);
+
+        // Scores
+        ctx.font="500 16px system-ui";
+        ctx.fillText("Your Score: " + score, canvas.width/2, canvas.height/2 - 45);
+        ctx.fillText("High Score: " + highScore, canvas.width/2, canvas.height/2 - 25);
+
+        // New record
+        if(newRecord){
+            ctx.font="600 18px system-ui";
+            ctx.fillText("🎉 NEW HIGH SCORE!", canvas.width/2, canvas.height/2 + 5);
+        }
+
+        // Play again button
+        const btnW=180, btnH=44;
+        const btnX=canvas.width/2-btnW/2;
+        const btnY=canvas.height/2+35;
+
+        ctx.lineWidth=2;
+        ctx.strokeRect(btnX,btnY,btnW,btnH);
+        ctx.font="600 16px system-ui";
+        ctx.fillText("PLAY AGAIN", canvas.width/2, btnY+28);
+
+        ctx.textAlign="left";
+    }
+
+    requestAnimationFrame(update);
+}
+
+/* Obstacle timing: slow start */
+setInterval(()=>{
+    if(!gameOver){
+        createObstacle();
+    }
+},1000);
+
+update();
+</script>
+
+</body>
+</html>
